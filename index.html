@@ -1,0 +1,850 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>네온 멀티볼 벽돌깨기</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts (Press Start 2P & Inter) -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&family=Press+Start+2P&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0b0f19;
+            user-select: none;
+            touch-action: none;
+        }
+        .arcade-font {
+            font-family: 'Press Start 2P', cursive;
+        }
+        /* 네온 글로우 효과 */
+        .neon-text-green {
+            text-shadow: 0 0 5px #10b981, 0 0 10px #10b981;
+        }
+        .neon-text-pink {
+            text-shadow: 0 0 5px #ec4899, 0 0 10px #ec4899;
+        }
+        .neon-border {
+            box-shadow: 0 0 15px rgba(99, 102, 241, 0.5), inset 0 0 15px rgba(99, 102, 241, 0.3);
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-between min-h-screen text-white overflow-hidden p-4">
+
+    <!-- 상단 헤더 및 스코어 보드 -->
+    <header class="w-full max-w-2xl flex flex-col items-center gap-2 mt-2 z-10">
+        <h1 class="text-3xl md:text-4xl font-black tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 via-purple-400 to-pink-500 uppercase text-center">
+            Neon Breakout
+        </h1>
+        <p class="text-xs text-slate-400 text-center uppercase tracking-wider">
+            3번째 벽돌을 깰 때마다 <span class="text-emerald-400 font-bold neon-text-green">볼 추가(+) 아이템</span> 등장!
+        </p>
+    </header>
+
+    <!-- 실시간 스코어 및 정보창 -->
+    <div class="w-full max-w-lg flex justify-between items-center bg-slate-900/80 border border-slate-700/50 rounded-2xl px-5 py-3 my-2 backdrop-blur-md">
+        <div class="flex flex-col">
+            <span class="text-[10px] text-slate-400 uppercase tracking-widest font-bold">Score</span>
+            <span id="score-display" class="text-2xl font-black text-indigo-400">00000</span>
+        </div>
+        <div class="flex flex-col items-center">
+            <span class="text-[10px] text-slate-400 uppercase tracking-widest font-bold">Combo</span>
+            <span id="combo-display" class="text-xl font-bold text-pink-400">3/3</span>
+        </div>
+        <div class="flex flex-col items-center">
+            <span class="text-[10px] text-slate-400 uppercase tracking-widest font-bold">Level</span>
+            <span id="level-display" class="text-xl font-bold text-amber-400">1</span>
+        </div>
+        <div class="flex flex-col items-end">
+            <span class="text-[10px] text-slate-400 uppercase tracking-widest font-bold">Balls / Lives</span>
+            <div class="flex items-center gap-2 mt-1">
+                <span id="balls-count" class="text-sm font-bold bg-emerald-500/20 text-emerald-400 px-2 py-0.5 rounded-full border border-emerald-500/30">🔴 1</span>
+                <span id="lives-display" class="text-sm font-bold bg-rose-500/20 text-rose-400 px-2 py-0.5 rounded-full border border-rose-500/30">❤️ 3</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- 메인 게임 영역 (캔버스) -->
+    <main class="relative w-full max-w-xl aspect-[4/3] bg-slate-950 rounded-2xl overflow-hidden neon-border border-2 border-indigo-500/40 my-auto">
+        <canvas id="game-canvas" class="w-full h-full block"></canvas>
+
+        <!-- 오버레이 화면 (시작, 일시정지, 게임오버, 스테이지 클리어) -->
+        <div id="overlay" class="absolute inset-0 bg-slate-950/90 flex flex-col items-center justify-center p-6 text-center transition-all duration-300">
+            <!-- 제목/메시지 -->
+            <h2 id="overlay-title" class="arcade-font text-2xl md:text-3xl text-indigo-400 neon-text-pink mb-4 animate-pulse">NEON BREAKOUT</h2>
+            <p id="overlay-desc" class="text-sm text-slate-300 mb-8 max-w-sm leading-relaxed">
+                마우스 드래그, 터치 또는 좌우 방향키를 사용하여 패들을 움직이고 벽돌을 깨부수세요!
+            </p>
+            <!-- 시작/재시작 버튼 -->
+            <button id="start-btn" class="px-8 py-4 bg-gradient-to-r from-indigo-500 to-purple-600 rounded-xl font-black tracking-wider text-white shadow-lg shadow-indigo-500/30 hover:shadow-indigo-500/50 hover:scale-105 active:scale-95 transition-all duration-200">
+                게임 시작하기
+            </button>
+        </div>
+    </main>
+
+    <!-- 하단 조작 안내 / 컨트롤러 도움말 -->
+    <footer class="w-full max-w-lg mt-2 text-center text-[11px] text-slate-500 flex flex-col gap-1">
+        <div class="flex justify-center gap-4 text-xs">
+            <span class="flex items-center gap-1"><kbd class="bg-slate-800 text-slate-300 px-1.5 py-0.5 rounded border border-slate-700">←</kbd> <kbd class="bg-slate-800 text-slate-300 px-1.5 py-0.5 rounded border border-slate-700">→</kbd> 또는 <kbd class="bg-slate-800 text-slate-300 px-1.5 py-0.5 rounded border border-slate-700">A</kbd> <kbd class="bg-slate-800 text-slate-300 px-1.5 py-0.5 rounded border border-slate-700">D</kbd> 이동</span>
+            <span class="flex items-center gap-1">🖱️ 마우스 좌우 이동 / 터치 드래그 가능</span>
+        </div>
+        <p class="text-[10px] text-slate-600 mt-2">© 2026 Neon Breakout Game. Built with Gemini</p>
+    </footer>
+
+    <script>
+        // --- 복고풍 사운드 이펙트 생성기 (Web Audio API) ---
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+        function playSound(type) {
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+            
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            const now = audioCtx.currentTime;
+
+            if (type === 'hit') {
+                // 벽돌 충돌음
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(300, now);
+                osc.frequency.exponentialRampToValueAtTime(150, now + 0.1);
+                gain.gain.setValueAtTime(0.15, now);
+                gain.gain.linearRampToValueAtTime(0.01, now + 0.1);
+                osc.start(now);
+                osc.stop(now + 0.1);
+            } else if (type === 'paddle') {
+                // 패들 충돌음
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(200, now);
+                osc.frequency.exponentialRampToValueAtTime(400, now + 0.15);
+                gain.gain.setValueAtTime(0.2, now);
+                gain.gain.linearRampToValueAtTime(0.01, now + 0.15);
+                osc.start(now);
+                osc.stop(now + 0.15);
+            } else if (type === 'item') {
+                // 아이템 획득음 (아르페지오 느낌)
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(300, now);
+                osc.frequency.setValueAtTime(450, now + 0.08);
+                osc.frequency.setValueAtTime(600, now + 0.16);
+                gain.gain.setValueAtTime(0.25, now);
+                gain.gain.linearRampToValueAtTime(0.01, now + 0.3);
+                osc.start(now);
+                osc.stop(now + 0.3);
+            } else if (type === 'spawn_item') {
+                // 아이템 생성음
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(600, now);
+                osc.frequency.exponentialRampToValueAtTime(300, now + 0.2);
+                gain.gain.setValueAtTime(0.1, now);
+                gain.gain.linearRampToValueAtTime(0.01, now + 0.2);
+                osc.start(now);
+                osc.stop(now + 0.2);
+            } else if (type === 'lose') {
+                // 라이프 감소음
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(250, now);
+                osc.frequency.linearRampToValueAtTime(80, now + 0.5);
+                gain.gain.setValueAtTime(0.2, now);
+                gain.gain.linearRampToValueAtTime(0.01, now + 0.5);
+                osc.start(now);
+                osc.stop(now + 0.5);
+            } else if (type === 'clear') {
+                // 스테이지 클리어 축하음
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(440, now);
+                osc.frequency.setValueAtTime(554, now + 0.1);
+                osc.frequency.setValueAtTime(659, now + 0.2);
+                osc.frequency.setValueAtTime(880, now + 0.3);
+                gain.gain.setValueAtTime(0.2, now);
+                gain.gain.linearRampToValueAtTime(0.01, now + 0.6);
+                osc.start(now);
+                osc.stop(now + 0.6);
+            }
+        }
+
+        // --- STREAMING_CHUNK: 게임 기본 설정 및 캔버스 초기화 ---
+        const canvas = document.getElementById('game-canvas');
+        const ctx = canvas.getContext('2d');
+
+        // 가상 해상도 설정 (물리적 계산 일치를 위한 좌표계 고정)
+        const GAME_WIDTH = 800;
+        const GAME_HEIGHT = 600;
+        canvas.width = GAME_WIDTH;
+        canvas.height = GAME_HEIGHT;
+
+        // UI 요소 캐싱
+        const scoreDisplay = document.getElementById('score-display');
+        const comboDisplay = document.getElementById('combo-display');
+        const levelDisplay = document.getElementById('level-display');
+        const ballsCountDisplay = document.getElementById('balls-count');
+        const livesDisplay = document.getElementById('lives-display');
+        const overlay = document.getElementById('overlay');
+        const overlayTitle = document.getElementById('overlay-title');
+        const overlayDesc = document.getElementById('overlay-desc');
+        const startBtn = document.getElementById('start-btn');
+
+        // --- STREAMING_CHUNK: 게임 핵심 변수 선언 ---
+        let score = 0;
+        let comboBricks = 0; // 아이템 생성용 연속 파괴 카운터 (0 -> 1 -> 2 -> 3(아이템 스폰 후 리셋))
+        let level = 1;
+        let lives = 3;
+        let isPlaying = false;
+        let animationId = null;
+
+        // 게임 객체 리스트
+        let balls = [];
+        let bricks = [];
+        let items = [];
+        let particles = [];
+
+        // 패들 정의
+        const paddle = {
+            width: 130,
+            height: 16,
+            x: GAME_WIDTH / 2 - 65,
+            y: GAME_HEIGHT - 40,
+            speed: 12,
+            color: '#6366f1', // 인디고 네온
+            isDragging: false
+        };
+
+        // 입력 제어 키 상태
+        const keys = {
+            ArrowLeft: false,
+            ArrowRight: false,
+            KeyA: false,
+            KeyD: false
+        };
+
+        // --- STREAMING_CHUNK: 객체 생성 클래스 정의 ---
+
+        // 1. 공 클래스 (공은 여러 개 존재 가능)
+        class Ball {
+            constructor(x, y, isAttached = false) {
+                this.x = x;
+                this.y = y;
+                this.radius = 9;
+                this.speed = 6 + level * 0.5; // 레벨업 시 속도 소폭 상향
+                
+                // 임의의 발사 각도 지정 (위쪽 방향)
+                const angle = (Math.random() * (Math.PI / 3) + Math.PI / 3) * -1; // -60도 ~ -120도
+                this.vx = Math.cos(angle) * this.speed;
+                this.vy = Math.sin(angle) * this.speed;
+
+                this.isAttached = isAttached; // 처음에 패들에 붙어있을 때 사용
+                this.color = '#f43f5e'; // 로즈 네온 핑크
+            }
+
+            update() {
+                if (this.isAttached) {
+                    this.x = paddle.x + paddle.width / 2;
+                    this.y = paddle.y - this.radius - 2;
+                    return;
+                }
+
+                this.x += this.vx;
+                this.y += this.vy;
+
+                // 좌우 벽 충돌
+                if (this.x - this.radius <= 0) {
+                    this.x = this.radius;
+                    this.vx = -this.vx;
+                    playSound('hit');
+                } else if (this.x + this.radius >= GAME_WIDTH) {
+                    this.x = GAME_WIDTH - this.radius;
+                    this.vx = -this.vx;
+                    playSound('hit');
+                }
+
+                // 상단 천장 충돌
+                if (this.y - this.radius <= 0) {
+                    this.y = this.radius;
+                    this.vy = -this.vy;
+                    playSound('hit');
+                }
+            }
+
+            draw() {
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.fillStyle = this.color;
+                // 네온 효과 부여
+                ctx.shadowBlur = 10;
+                ctx.shadowColor = this.color;
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        // 2. 벽돌 클래스
+        class Brick {
+            constructor(x, y, w, h, color, points, hitsRequired) {
+                this.x = x;
+                this.y = y;
+                this.width = w;
+                this.height = h;
+                this.color = color;
+                this.points = points;
+                this.hitsRequired = hitsRequired; // 필요 타격 횟수
+                this.hitsLeft = hitsRequired;
+                this.alive = true;
+            }
+
+            draw() {
+                if (!this.alive) return;
+
+                ctx.save();
+                ctx.beginPath();
+                // 둥근 모서리 벽돌 그리기
+                const radius = 4;
+                ctx.moveTo(this.x + radius, this.y);
+                ctx.lineTo(this.x + this.width - radius, this.y);
+                ctx.quadraticCurveTo(this.x + this.width, this.y, this.x + this.width, this.y + radius);
+                ctx.lineTo(this.x + this.width, this.y + this.height - radius);
+                ctx.quadraticCurveTo(this.x + this.width, this.y + this.height, this.x + this.width - radius, this.y + this.height);
+                ctx.lineTo(this.x + radius, this.y + this.height);
+                ctx.quadraticCurveTo(this.x, this.y + this.height, this.x, this.y + this.height - radius);
+                ctx.lineTo(this.x, this.y + radius);
+                ctx.quadraticCurveTo(this.x, this.y, this.x + radius, this.y);
+                ctx.closePath();
+
+                // 내구도에 따른 색상 밝기/알파 제어
+                const alpha = this.hitsLeft / this.hitsRequired;
+                ctx.fillStyle = this.color;
+                ctx.globalAlpha = 0.4 + alpha * 0.6; // 최소 0.4 투명도 확보
+
+                ctx.shadowBlur = 8;
+                ctx.shadowColor = this.color;
+                ctx.fill();
+
+                // 내부 스트로크
+                ctx.lineWidth = 1.5;
+                ctx.strokeStyle = '#ffffff';
+                ctx.globalAlpha = 0.2 + (alpha * 0.5);
+                ctx.stroke();
+
+                ctx.restore();
+            }
+        }
+
+        // 3. 아이템 클래스 (낙하용)
+        class PowerUp {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+                this.width = 24;
+                this.height = 24;
+                this.speed = 3.5;
+                this.color = '#10b981'; // 초록색 네온
+                this.symbol = '+';
+                this.alive = true;
+            }
+
+            update() {
+                this.y += this.speed;
+                // 하단 밖으로 나가면 삭제 처리
+                if (this.y > GAME_HEIGHT) {
+                    this.alive = false;
+                }
+            }
+
+            draw() {
+                if (!this.alive) return;
+
+                ctx.save();
+                // 둥근 모양의 아이템 박스
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.width / 2, 0, Math.PI * 2);
+                ctx.fillStyle = '#065f46'; // 짙은 초록 배경
+                ctx.strokeStyle = this.color;
+                ctx.lineWidth = 2;
+                ctx.shadowBlur = 12;
+                ctx.shadowColor = this.color;
+                ctx.fill();
+                ctx.stroke();
+
+                // 중앙 + 기호 표기
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 16px Inter';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(this.symbol, this.x, this.y - 1);
+                ctx.restore();
+            }
+        }
+
+        // 4. 벽돌 파괴 시 비산하는 파티클 이펙트
+        class Particle {
+            constructor(x, y, color) {
+                this.x = x;
+                this.y = y;
+                this.color = color;
+                this.radius = Math.random() * 3 + 1;
+                // 무작위 속도
+                const angle = Math.random() * Math.PI * 2;
+                const speed = Math.random() * 4 + 1;
+                this.vx = Math.cos(angle) * speed;
+                this.vy = Math.sin(angle) * speed;
+                this.alpha = 1;
+                this.decay = Math.random() * 0.02 + 0.015;
+            }
+
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.alpha -= this.decay;
+            }
+
+            draw() {
+                ctx.save();
+                ctx.globalAlpha = this.alpha;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.fillStyle = this.color;
+                ctx.shadowBlur = 4;
+                ctx.shadowColor = this.color;
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        // --- STREAMING_CHUNK: 게임 초기화 및 레벨 구성 로직 ---
+
+        // 스테이지 구성 생성 함수
+        function createLevel(lvl) {
+            bricks = [];
+            items = [];
+            particles = [];
+
+            const colors = ['#f43f5e', '#ec4899', '#a855f7', '#6366f1', '#3b82f6', '#10b981'];
+            const rows = 4 + Math.min(lvl, 3); // 레벨별 줄 개수 가변 설정 (최대 7줄)
+            const cols = 9; // 열 개수
+            
+            // 벽돌 크기 자동 계산
+            const padding = 10;
+            const offsetTop = 70;
+            const offsetLeft = 20;
+            const brickWidth = (GAME_WIDTH - (offsetLeft * 2) - (padding * (cols - 1))) / cols;
+            const brickHeight = 22;
+
+            for (let r = 0; r < rows; r++) {
+                // 상위 줄일수록 타격 필요 횟수 가산
+                const hitsRequired = r === 0 ? Math.min(3, 1 + Math.floor(lvl / 2)) : 1;
+                const color = colors[r % colors.length];
+                const points = (rows - r) * 100;
+
+                for (let c = 0; c < cols; c++) {
+                    const brickX = offsetLeft + c * (brickWidth + padding);
+                    const brickY = offsetTop + r * (brickHeight + padding);
+                    bricks.push(new Brick(brickX, brickY, brickWidth, brickHeight, color, points, hitsRequired));
+                }
+            }
+        }
+
+        // 새 판 또는 목숨을 잃은 뒤 재배치
+        function resetPositions() {
+            balls = [];
+            items = [];
+            
+            // 패들을 중앙 배치
+            paddle.x = GAME_WIDTH / 2 - paddle.width / 2;
+
+            // 기본 장착 공 1개 설정 (클릭하기 전까지 달라붙어있음)
+            const baseBall = new Ball(paddle.x + paddle.width / 2, paddle.y - 11, true);
+            balls.push(baseBall);
+        }
+
+        // --- STREAMING_CHUNK: 입력 감지 핸들러 바인딩 (PC & Mobile 통합) ---
+
+        // 키보드 핸들링
+        window.addEventListener('keydown', (e) => {
+            if (e.code in keys) {
+                keys[e.code] = true;
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (e.code in keys) {
+                keys[e.code] = false;
+            }
+        });
+
+        // 마우스 무브 제어
+        canvas.addEventListener('mousemove', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            // 캔버스 크기 대비 물리 크기 비율 조정
+            const relativeX = (e.clientX - rect.left) / rect.width * GAME_WIDTH;
+            paddle.x = relativeX - paddle.width / 2;
+            limitPaddleInside();
+        });
+
+        // 터치 스크린 핸들링 (모바일 완벽 호환)
+        canvas.addEventListener('touchstart', (e) => {
+            if (e.touches.length > 0) {
+                paddle.isDragging = true;
+                handleTouch(e.touches[0]);
+            }
+        });
+
+        canvas.addEventListener('touchmove', (e) => {
+            if (paddle.isDragging && e.touches.length > 0) {
+                handleTouch(e.touches[0]);
+            }
+            // 스크롤 방지
+            e.preventDefault();
+        }, { passive: false });
+
+        canvas.addEventListener('touchend', () => {
+            paddle.isDragging = false;
+            // 터치 시작 시 붙어있는 공이 있으면 발사
+            releaseBalls();
+        });
+
+        function handleTouch(touch) {
+            const rect = canvas.getBoundingClientRect();
+            const relativeX = (touch.clientX - rect.left) / rect.width * GAME_WIDTH;
+            paddle.x = relativeX - paddle.width / 2;
+            limitPaddleInside();
+        }
+
+        // 마우스 클릭 시 공 발사
+        canvas.addEventListener('click', () => {
+            releaseBalls();
+        });
+
+        function releaseBalls() {
+            balls.forEach(ball => {
+                if (ball.isAttached) {
+                    ball.isAttached = false;
+                    // 즉시 임의의 방향으로 초기화 속도 부여
+                    const angle = (Math.random() * (Math.PI / 3) + Math.PI / 3) * -1;
+                    ball.vx = Math.cos(angle) * ball.speed;
+                    ball.vy = Math.sin(angle) * ball.speed;
+                    playSound('paddle');
+                }
+            });
+        }
+
+        function limitPaddleInside() {
+            if (paddle.x < 0) paddle.x = 0;
+            if (paddle.x + paddle.width > GAME_WIDTH) paddle.x = GAME_WIDTH - paddle.width;
+        }
+
+        // --- STREAMING_CHUNK: 물리 엔진 및 충돌 감지 로직 ---
+
+        // 사각형 대 원형 충돌 판정
+        function checkCollision(ball, rect) {
+            // 원에서 가장 가까운 사각형 좌표 찾기
+            const closestX = Math.max(rect.x, Math.min(ball.x, rect.x + rect.width));
+            const closestY = Math.max(rect.y, Math.min(ball.y, rect.y + rect.height));
+
+            // 가까운 점에서 원 중심까지의 거리 구하기
+            const distanceX = ball.x - closestX;
+            const distanceY = ball.y - closestY;
+            const distanceSquared = (distanceX * distanceX) + (distanceY * distanceY);
+
+            const isCollided = distanceSquared < (ball.radius * ball.radius);
+            
+            if (isCollided) {
+                // 충돌 지점을 분석하여 반사각 보정 정보 반환
+                return {
+                    collided: true,
+                    closestX: closestX,
+                    closestY: closestY
+                };
+            }
+            return { collided: false };
+        }
+
+        function handlePhysics() {
+            // 1. 패들 키보드 입력 업데이트
+            if (keys.ArrowLeft || keys.KeyA) {
+                paddle.x -= paddle.speed;
+            }
+            if (keys.ArrowRight || keys.KeyD) {
+                paddle.x += paddle.speed;
+            }
+            limitPaddleInside();
+
+            // 2. 파티클 업데이트
+            for (let i = particles.length - 1; i >= 0; i--) {
+                particles[i].update();
+                if (particles[i].alpha <= 0) {
+                    particles.splice(i, 1);
+                }
+            }
+
+            // 3. 아이템 낙하 업데이트 및 획득 감지
+            for (let i = items.length - 1; i >= 0; i--) {
+                const item = items[i];
+                item.update();
+
+                // 패들과의 충돌 여부
+                if (item.alive &&
+                    item.y + item.height/2 >= paddle.y &&
+                    item.y - item.height/2 <= paddle.y + paddle.height &&
+                    item.x + item.width/2 >= paddle.x &&
+                    item.x - item.width/2 <= paddle.x + paddle.width) {
+                    
+                    item.alive = false;
+                    items.splice(i, 1);
+                    
+                    // [핵심 기능] 아이템 획득 시 -> 공 추가생성!
+                    spawnExtraBall();
+                    playSound('item');
+                    continue;
+                }
+
+                if (!item.alive) {
+                    items.splice(i, 1);
+                }
+            }
+
+            // 4. 모든 활성 공 처리
+            for (let i = balls.length - 1; i >= 0; i--) {
+                const ball = balls[i];
+                ball.update();
+
+                // 4-1. 패들과의 충돌 감지
+                if (!ball.isAttached) {
+                    const paddleCollision = checkCollision(ball, paddle);
+                    if (paddleCollision.collided) {
+                        playSound('paddle');
+                        // 패들 위 어느 위치에 맞았는지에 따라 각도 다르게 반사
+                        const hitPoint = (ball.x - (paddle.x + paddle.width / 2)) / (paddle.width / 2);
+                        const maxAngle = Math.PI / 3; // 최대 60도
+                        const angle = hitPoint * maxAngle;
+
+                        ball.vx = Math.sin(angle) * ball.speed;
+                        ball.vy = -Math.cos(angle) * ball.speed;
+                        
+                        // 공 위치 강제 패들 상단으로 탈출
+                        ball.y = paddle.y - ball.radius - 1;
+                    }
+                }
+
+                // 4-2. 벽돌과의 충돌 감지
+                for (let j = 0; j < bricks.length; j++) {
+                    const brick = bricks[j];
+                    if (!brick.alive) continue;
+
+                    const collision = checkCollision(ball, brick);
+                    if (collision.collided) {
+                        playSound('hit');
+                        
+                        // 벽돌 타격 횟수 감소
+                        brick.hitsLeft--;
+                        if (brick.hitsLeft <= 0) {
+                            brick.alive = false;
+                            score += brick.points;
+
+                            // 파티클 생성
+                            for (let p = 0; p < 8; p++) {
+                                particles.push(new Particle(collision.closestX, collision.closestY, brick.color));
+                            }
+
+                            // [연속 파괴 관리 및 아이템 방출]
+                            comboBricks++;
+                            if (comboBricks >= 3) {
+                                comboBricks = 0; // 초기화
+                                items.push(new PowerUp(brick.x + brick.width/2, brick.y + brick.height/2));
+                                playSound('spawn_item');
+                            }
+                        }
+
+                        // 반사 처리 (가장 가까운 충돌 면 기반으로 vx, vy 역전)
+                        const fromLeft = collision.closestX === brick.x;
+                        const fromRight = collision.closestX === brick.x + brick.width;
+                        const fromTop = collision.closestY === brick.y;
+                        const fromBottom = collision.closestY === brick.y + brick.height;
+
+                        if (fromLeft || fromRight) {
+                            ball.vx = -ball.vx;
+                        } else if (fromTop || fromBottom) {
+                            ball.vy = -ball.vy;
+                        }
+                        break; // 공 하나당 동시 1개 벽돌 충돌 한계
+                    }
+                }
+
+                // 4-3. 공이 화면 밑으로 떨어졌을 때 제거
+                if (ball.y - ball.radius > GAME_HEIGHT) {
+                    balls.splice(i, 1);
+                }
+            }
+
+            // 5. 공 개수가 0개 일 때 라이프 차감 처리
+            if (balls.length === 0 && isPlaying) {
+                lives--;
+                playSound('lose');
+                comboBricks = 0; // 낙하 시 콤보 누적 초기화
+
+                if (lives <= 0) {
+                    gameOver();
+                } else {
+                    resetPositions();
+                }
+            }
+
+            // 6. 모든 벽돌이 제거되어 스테이지 클리어한 경우
+            const aliveBricks = bricks.filter(b => b.alive);
+            if (aliveBricks.length === 0 && isPlaying) {
+                stageClear();
+            }
+
+            // UI 실시간 갱신
+            updateUI();
+        }
+
+        // 아이템 획득으로 추가 공 소환
+        function spawnExtraBall() {
+            // 패들 위에서 상방 60~120도 중 무작위 각도로 새 공 발사
+            const newBall = new Ball(paddle.x + paddle.width / 2, paddle.y - 12);
+            newBall.isAttached = false;
+            balls.push(newBall);
+        }
+
+        // --- STREAMING_CHUNK: 게임 UI 드로잉 및 업데이트 기능 ---
+
+        // UI 텍스트 데이터 갱신
+        function updateUI() {
+            scoreDisplay.textContent = String(score).padStart(5, '0');
+            comboDisplay.textContent = `${comboBricks}/3`;
+            levelDisplay.textContent = level;
+            ballsCountDisplay.textContent = `🔴 ${balls.length}`;
+            livesDisplay.textContent = `❤️ ${lives}`;
+        }
+
+        // 메인 프레임 그리기 작업
+        function draw() {
+            // 배경 페이드 아웃 방식으로 연출하여 빛 번짐 잔상 효과 주기
+            ctx.fillStyle = 'rgba(11, 15, 25, 0.25)';
+            ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+
+            // 가이드라인 격자 (아케이드 분위기 극대화)
+            ctx.strokeStyle = 'rgba(99, 102, 241, 0.03)';
+            ctx.lineWidth = 1;
+            for (let x = 0; x < GAME_WIDTH; x += 40) {
+                ctx.beginPath();
+                ctx.moveTo(x, 0);
+                ctx.lineTo(x, GAME_HEIGHT);
+                ctx.stroke();
+            }
+            for (let y = 0; y < GAME_HEIGHT; y += 40) {
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(GAME_WIDTH, y);
+                ctx.stroke();
+            }
+
+            // 벽돌 그리기
+            bricks.forEach(b => b.draw());
+
+            // 아이템 그리기
+            items.forEach(it => it.draw());
+
+            // 파티클 그리기
+            particles.forEach(p => p.draw());
+
+            // 패들 그리기 (네온 스타일)
+            ctx.save();
+            ctx.beginPath();
+            ctx.roundRect ? ctx.roundRect(paddle.x, paddle.y, paddle.width, paddle.height, 8) : ctx.rect(paddle.x, paddle.y, paddle.width, paddle.height);
+            ctx.fillStyle = paddle.color;
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = paddle.color;
+            ctx.fill();
+            // 하단 반사 하이라이트
+            ctx.fillStyle = '#ffffff';
+            ctx.globalAlpha = 0.3;
+            ctx.beginPath();
+            ctx.roundRect ? ctx.roundRect(paddle.x + 4, paddle.y + 2, paddle.width - 8, 4, 2) : ctx.rect(paddle.x + 4, paddle.y + 2, paddle.width - 8, 4);
+            ctx.fill();
+            ctx.restore();
+
+            // 공 그리기
+            balls.forEach(b => b.draw());
+        }
+
+        // --- STREAMING_CHUNK: 게임 주 루프 및 씬 제어 정의 ---
+
+        function gameLoop() {
+            if (isPlaying) {
+                handlePhysics();
+                draw();
+                animationId = requestAnimationFrame(gameLoop);
+            }
+        }
+
+        // 게임 오버 상태 전환
+        function gameOver() {
+            isPlaying = false;
+            cancelAnimationFrame(animationId);
+            playSound('lose');
+
+            overlayTitle.textContent = "GAME OVER";
+            overlayTitle.className = "arcade-font text-3xl text-rose-500 neon-text-pink mb-4";
+            overlayDesc.innerHTML = `최종 점수: <span class="text-white font-bold text-lg">${score}</span>점<br>레벨: ${level}에서 중단되었습니다.<br><br>아이템을 더 자주 획득해 패배를 극복해보세요!`;
+            startBtn.textContent = "다시 시작하기";
+            overlay.classList.remove('pointer-events-none', 'opacity-0');
+        }
+
+        // 스테이지 완료 상태 전환
+        function stageClear() {
+            isPlaying = false;
+            cancelAnimationFrame(animationId);
+            playSound('clear');
+
+            level++;
+            overlayTitle.textContent = "STAGE CLEAR!";
+            overlayTitle.className = "arcade-font text-3xl text-emerald-400 neon-text-green mb-4";
+            overlayDesc.innerHTML = `레벨 ${level - 1} 완료!<br>다음 레벨로 진행 시 속도가 증가합니다.<br><br>아이템으로 한 화면에 수십 개의 공을 유지해 보세요!`;
+            startBtn.textContent = "다음 레벨 도전";
+            overlay.classList.remove('pointer-events-none', 'opacity-0');
+        }
+
+        // 최초 실행 및 재개 시작
+        function startGame() {
+            if (lives <= 0) {
+                // 완전히 처음부터 시작인 경우
+                score = 0;
+                lives = 3;
+                level = 1;
+                comboBricks = 0;
+            }
+            
+            // 캔버스 초기 가리기
+            overlay.classList.add('pointer-events-none', 'opacity-0');
+            isPlaying = true;
+
+            // 스테이지 빌드 및 배치
+            createLevel(level);
+            resetPositions();
+
+            // 배경 지우기 초기화
+            ctx.fillStyle = '#0b0f19';
+            ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+
+            // 오디오 컨텍스트 기동 대응
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+
+            // 루프 개시
+            cancelAnimationFrame(animationId);
+            gameLoop();
+        }
+
+        // 시작 버튼 리스너 바인딩
+        startBtn.addEventListener('click', startGame);
+
+    </script>
+</body>
+</html>
